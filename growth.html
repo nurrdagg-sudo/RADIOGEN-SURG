@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RADIOGEN-SURG | 3B Büyüme Modeli</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script src="./radiogen-data.js"></script>
+<script src="./radiogen-mask-db.js"></script>
+<style>
+:root{--bg:#0c121b;--panel:#172331;--panel2:#202f40;--border:#40536a;--text:#edf3f8;--muted:#aab8c7;--accent:#d99a87}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+header{padding:25px;background:#151f2c;border-bottom:1px solid var(--border)}
+header h1{color:#e8b7a5;letter-spacing:3px;margin:12px 0}
+header p,.info{color:var(--muted);line-height:1.7}
+.back-link{color:#e8b7a5;text-decoration:none;font-weight:bold}
+main{max-width:1200px;margin:auto;padding:22px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px}
+h2,h3{color:#e8b7a5}
+.info{font-size:13px}
+.status{padding:13px;border-radius:8px;background:#26394e;margin-bottom:18px;line-height:1.6}
+.status.success{background:#244b3b}.status.warning{background:#51432c}.status.error{background:#542f39}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.field label{display:block;margin-bottom:8px;color:var(--muted);font-size:14px}
+.field input,.field select{width:100%;padding:12px;background:#0c121b;border:1px solid var(--border);border-radius:7px;color:white;font-size:15px}
+.field input:focus,.field select:focus{outline:2px solid #b97d6c}
+button{background:#b97d6c;color:white;border:0;border-radius:7px;padding:12px 17px;cursor:pointer;font-weight:bold;margin:5px}
+button:hover{background:#d99a87}button.secondary{background:#40536a}button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px}
+.metric{background:var(--panel2);padding:17px;border-radius:9px;color:var(--muted);font-size:13px}
+.metric strong{display:block;color:#e8b7a5;font-size:22px;margin-top:9px}
+.chart-container{width:100%;background:#080d14;border-radius:10px;padding:12px}
+#growthChart{width:100%;height:350px;display:block}
+.table-wrapper{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:450px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+th{color:#e8b7a5}
+.equation{padding:18px;background:#202f40;border-radius:8px;text-align:center;font-size:19px;line-height:1.8;overflow-wrap:anywhere}
+#tumor3DViewer{width:100%;height:500px;background:#080d14;border-radius:10px;overflow:hidden;position:relative}
+#tumor3DViewer canvas{width:100%;height:100%;display:block}
+.small{font-size:12px;color:var(--muted)}
+footer{text-align:center;padding:20px;color:#8796a7;font-size:12px}
+@media(max-width:600px){main{padding:10px}#growthChart{height:280px}#tumor3DViewer{height:350px}}
+@media print{body{background:white;color:black}.panel{background:white;border:1px solid #bbb}h2,h3{color:#754d42}.info{color:#333}button,.back-link{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <a href="./index.html" class="back-link">← Ana Sayfaya Dön</a>
+  <h1>RADIOGEN-SURG</h1>
+  <p>3D Reaction-Diffusion Tumor Growth Simulation</p>
+</header>
+
+<main>
+<div id="status" class="status">Matematiksel model başlatılıyor...</div>
+
+<section class="panel">
+  <h2>1. Matematiksel model</h2>
+  <p class="info">Bu sayfada iki farklı model birlikte bulunur. Lojistik model toplam hacmin zamana bağlı değişimini; reaksiyon-difüzyon modeli ise hücre yoğunluğunun üç boyutlu uzayda yayılımını temsil eder.</p>
+  <div class="equation"><strong>∂u/∂t = ∇·(D∇u) + ρu(1 − u/K)</strong></div>
+  <p class="info">
+    <b>u(x,y,z,t):</b> normalize tümör hücre yoğunluğu (0–1)<br>
+    <b>D:</b> etkin yayılım katsayısı (mm²/gün)<br>
+    <b>ρ:</b> çoğalma katsayısı (gün⁻¹)<br>
+    <b>K:</b> normalize yerel taşıma kapasitesi (bu prototipte 1)<br>
+    <b>dx, dy, dz:</b> fiziksel voxel aralıkları (mm)
+  </p>
+  <p class="info">MRI maskesi başlangıç koşulu olarak kullanılır. Maskenin içi u=1, dışı u=0 kabul edilir. Model, maskenin çevresindeki hesaplama alanında difüzyon ve çoğalma etkilerini adım adım hesaplar. Bu, araştırma amaçlı sadeleştirilmiş bir biyofiziksel modeldir; klinik tahmin değildir.</p>
+</section>
+
+<section class="panel">
+  <h2>2. MRI verisi ve başlangıç hacmi</h2>
+  <div id="mriSource" class="status warning">MRI modülünden başlangıç verisi kontrol ediliyor...</div>
+  <div class="form-grid">
+    <div class="field"><label for="initialVolume">Başlangıç hacmi V₀ (cm³)</label><input type="number" id="initialVolume" min="0.001" step="any" placeholder="MRI verisinden alınır"></div>
+    <div class="field"><label for="growthRate">Lojistik büyüme katsayısı r (gün⁻¹)</label><input type="number" id="growthRate" min="0.000001" step="any" value="0.02"></div>
+    <div class="field"><label for="capacity">Lojistik taşıma kapasitesi K (cm³)</label><input type="number" id="capacity" min="0.001" step="any" value="558"></div>
+    <div class="field"><label for="simulationDays">Simülasyon süresi (gün)</label><input type="number" id="simulationDays" min="1" max="3650" step="1" value="180"></div>
+  </div>
+  <button id="loadMRIButton" class="secondary">MRI HACMİNİ YENİDEN AL</button>
+  <p class="info">Lojistik model parametreleri ve reaksiyon-difüzyon parametreleri birbirinden farklıdır. Buradaki r ve K değerleri yalnızca hacim modeline aittir.</p>
+</section>
+
+<section class="panel">
+  <h2>3. Reaksiyon-difüzyon parametreleri</h2>
+  <div class="form-grid">
+    <div class="field"><label for="diffusion">Yayılım katsayısı D (mm²/gün)</label><input type="number" id="diffusion" min="0.000001" max="10" step="any" value="0.02"></div>
+    <div class="field"><label for="rho">Çoğalma katsayısı ρ (gün⁻¹)</label><input type="number" id="rho" min="0.000001" max="1" step="any" value="0.02"></div>
+    <div class="field"><label for="gridMax">Hesaplama ızgarası en uzun kenar (voxel)</label><select id="gridMax"><option value="32">32 — hızlı önizleme</option><option value="40" selected>40 — dengeli</option><option value="48">48 — daha ayrıntılı</option></select></div>
+  </div>
+  <p class="info">D ve ρ için başlangıç değerleri örnek/deneme parametreleridir; hastaya özgü veya doğrulanmış biyolojik ölçümler değildir. Sonuçların bu parametrelere duyarlılığı ayrıca incelenmelidir.</p>
+  <button id="run3DButton">3B REAKSİYON-DİFÜZYON SİMÜLASYONUNU ÇALIŞTIR</button>
+  <div id="solverStatus" class="status">Önce MRI maskesinin kaydedilmiş olması gerekir.</div>
+</section>
+
+<section class="panel">
+  <h2>4. 3B zamansal tümör yoğunluğu</h2>
+  <div class="form-grid">
+    <div class="field"><label for="snapshotSelect">Görüntülenecek zaman noktası</label><select id="snapshotSelect" disabled><option value="">Henüz simülasyon yok</option></select></div>
+  </div>
+  <div id="tumor3DStatus" class="status">3B görüntüleyici başlatılıyor...</div>
+  <div id="tumor3DViewer"></div>
+  <button id="reset3DButton" class="secondary">KAMERAYI SIFIRLA</button>
+  <p class="info">Yüzey, hesaplanan hücre yoğunluğu alanında seçilen eşik değerinin (u ≥ 0,25) üzerindeki voxel'lerden oluşturulur. Bu görselleştirme MRI'daki orijinal maskenin basitçe büyütülmesi değildir; sayısal modelin sonucudur.</p>
+</section>
+
+<section class="panel">
+  <h2>5. 3B model sonuçları</h2>
+  <div class="grid">
+    <div class="metric">Başlangıçta aktif voxel<strong id="metricInitial">-</strong></div>
+    <div class="metric">Son zamanda aktif voxel<strong id="metricFinal">-</strong></div>
+    <div class="metric">Son zaman maksimum yoğunluk<strong id="metricDensity">-</strong></div>
+    <div class="metric">Sayısal zaman adımı<strong id="metricDt">-</strong></div>
+  </div>
+  <p id="modelSummary" class="info">Henüz reaksiyon-difüzyon simülasyonu çalıştırılmadı.</p>
+</section>
+
+<section class="panel">
+  <h2>6. Lojistik toplam hacim modeli (karşılaştırma)</h2>
+  <p class="info">Bu bölüm mevcut hacim modelini korur. Mekânsal şekli hesaplamaz; yalnızca toplam hacmin teorik değişimini gösterir.</p>
+  <div class="equation"><strong>dV/dt = rV(1 − V/K)</strong></div>
+  <div class="grid">
+    <div class="metric">Başlangıç hacmi<strong id="resultInitial">-</strong></div>
+    <div class="metric">Son hacim<strong id="resultFinal">-</strong></div>
+    <div class="metric">Hacim değişimi<strong id="resultChange">-</strong></div>
+    <div class="metric">Simülasyon süresi<strong id="resultDays">-</strong></div>
+  </div>
+  <div class="chart-container"><canvas id="growthChart" width="1000" height="420"></canvas></div>
+  <div class="table-wrapper">
+    <table><thead><tr><th>Zaman (gün)</th><th>Teorik hacim (cm³)</th><th>Başlangıca göre değişim (%)</th></tr></thead><tbody id="resultTable"><tr><td colspan="3">Henüz simülasyon yapılmadı.</td></tr></tbody></table>
+  </div>
+  <button id="runButton">LOJİSTİK HACİM MODELİNİ ÇALIŞTIR</button>
+</section>
+
+<section class="panel">
+  <h2>7. Araştırma verisini kaydetme</h2>
+  <p class="info">Çalıştırılan modellerin parametreleri ve özet sonuçları ortak RADIOGEN-SURG veri merkezine kaydedilir. Büyük 3B voxel dizileri bu kayıt alanına aktarılmaz.</p>
+  <button id="saveButton">MODEL SONUÇLARINI RAPORA AKTAR</button>
+  <p id="saveStatus" class="info">Henüz aktarım yapılmadı.</p>
+</section>
+
+<section class="panel">
+  <h2>8. Bilimsel sınırlılıklar</h2>
+  <p class="info">Bu prototip, normalize hücre yoğunluğu için reaksiyon-difüzyon denkleminin sayısal bir örnek çözümünü üretir. Basitleştirilmiş homojen difüzyon ve çoğalma varsayar; beyin dokusunun anatomik engellerini, beyaz/gri madde farklılıklarını, damar yapısını, bağışıklık yanıtını veya oksijen gradyanlarını henüz içermez. Tek bir MRI görüntüsü gerçek büyüme hızını veya yayılım katsayısını belirleyemez. Parametreler literatür ve/veya uygun deneysel verilerle gerekçelendirilmeli, sayısal kararlılık ve parametre duyarlılığı incelenmelidir. Bu platform eğitim ve araştırma amaçlıdır; tanı, prognoz veya tedavi/cerrahi kararı üretmez.</p>
+</section>
+</main>
+<footer>RADIOGEN-SURG | Eğitim ve araştırma amaçlı prototip</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let logisticResults = null;
+let reactionResults = null;
+let currentMask = null;
+
+function setStatus(message,type=""){ $("status").textContent=message; $("status").className="status "+type; }
+function setSolverStatus(message,type=""){ $("solverStatus").textContent=message; $("solverStatus").className="status "+type; }
+function set3DStatus(message,type=""){ $("tumor3DStatus").textContent=message; $("tumor3DStatus").className="status "+type; }
+
+function loadMRIData(){
+  if(!window.RADIOGEN){$("mriSource").textContent="Ortak veri sistemi yüklenemedi.";return;}
+  const mri=RADIOGEN.get("mri");
+  const volume=mri?.segmentation?.estimatedVolumeCm3;
+  if(Number.isFinite(volume)&&volume>0){
+    $("initialVolume").value=volume.toFixed(3);
+    $("mriSource").textContent="MRI modülünden başlangıç hacmi alındı: "+volume.toFixed(3)+" cm³. 3B çözüm için ayrıca kayıtlı maske gereklidir.";
+    $("mriSource").className="status success";
+  }else{
+    $("mriSource").textContent="MRI hacmi bulunamadı. MRI sayfasında segmentasyon ve hacim kaydını kontrol edin.";
+    $("mriSource").className="status warning";
+  }
+}
+$("loadMRIButton").addEventListener("click",loadMRIData);
+
+function logisticVolume(V0,r,K,t){return K/(1+((K-V0)/V0)*Math.exp(-r*t));}
+function calculateLogistic(){
+  const V0=Number($("initialVolume").value),r=Number($("growthRate").value),K=Number($("capacity").value),days=Number($("simulationDays").value);
+  if(!(V0>0&&r>0&&K>V0&&Number.isInteger(days)&&days>=1&&days<=3650)) throw new Error("Lojistik model için V₀>0, r>0, K>V₀ ve süre 1–3650 gün olmalıdır.");
+  const interval=Math.max(1,Math.ceil(days/100)),series=[];
+  for(let t=0;t<=days;t+=interval)series.push({day:t,volume:logisticVolume(V0,r,K,t)});
+  if(series.at(-1).day!==days)series.push({day:days,volume:logisticVolume(V0,r,K,days)});
+  const finalVolume=logisticVolume(V0,r,K,days);
+  return {model:"Logistic Growth Model",equation:"dV/dt = rV(1 - V/K)",parameters:{initialVolumeCm3:V0,growthRatePerDay:r,carryingCapacityCm3:K,simulationDays:days},results:{finalVolumeCm3:finalVolume,changePercent:(finalVolume-V0)/V0*100},series,scientificNote:"Theoretical research simulation; not a clinical prediction.",createdAt:new Date().toISOString()};
+}
+function drawChart(series){
+  const canvas=$("growthChart"),ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);if(!series?.length)return;
+  const left=75,right=30,top=30,bottom=65,cw=w-left-right,ch=h-top-bottom;
+  const maxDay=Math.max(...series.map(p=>p.day)),maxVol=Math.max(...series.map(p=>p.volume))*1.12;
+  ctx.font="14px Arial";ctx.lineWidth=1;ctx.strokeStyle="#40536a";ctx.fillStyle="#aab8c7";
+  for(let i=0;i<=5;i++){const y=top+ch-(i/5)*ch;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText((maxVol*i/5).toFixed(1),15,y+5);}
+  for(let i=0;i<=5;i++){const x=left+(i/5)*cw;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,h-bottom);ctx.stroke();ctx.fillText(String(Math.round(maxDay*i/5)),x-10,h-bottom+25);}
+  ctx.fillStyle="#edf3f8";ctx.fillText("Tümör hacmi (cm³)",left,18);ctx.fillText("Zaman (gün)",w/2-35,h-15);
+  ctx.strokeStyle="#d99a87";ctx.lineWidth=3;ctx.beginPath();
+  series.forEach((p,i)=>{const x=left+(p.day/maxDay)*cw,y=top+ch-(p.volume/maxVol)*ch;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+}
+function renderLogistic(r){
+  const p=r.parameters,res=r.results;
+  $("resultInitial").textContent=p.initialVolumeCm3.toFixed(2)+" cm³";
+  $("resultFinal").textContent=res.finalVolumeCm3.toFixed(2)+" cm³";
+  $("resultChange").textContent=res.changePercent.toFixed(2)+" %";
+  $("resultDays").textContent=p.simulationDays+" gün";
+  const body=$("resultTable");body.replaceChildren();
+  for(const point of r.series){
+    const tr=document.createElement("tr"),change=(point.volume-p.initialVolumeCm3)/p.initialVolumeCm3*100;
+    [point.day,point.volume.toFixed(3),change.toFixed(2)+" %"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
+    body.appendChild(tr);
+  }
+  drawChart(r.series);
+}
+$("runButton").addEventListener("click",()=>{try{logisticResults=calculateLogistic();renderLogistic(logisticResults);setStatus("Lojistik hacim modeli tamamlandı.","success");}catch(e){setStatus(e.message,"error");}});
+
+async function getStoredMask(){
+  if(!window.RADIOGEN_MASK_DB?.getMask)throw new Error("radiogen-mask-db.js veya getMask() fonksiyonu bulunamadı.");
+  const m=await RADIOGEN_MASK_DB.getMask();
+  if(!m)throw new Error("Kayıtlı MRI maskesi bulunamadı. Önce MRI sayfasında maskeyi yükleyip kaydetmelisin.");
+  if(!m.data||!m.nx||!m.ny||!m.nz||!m.dx||!m.dy||!m.dz)throw new Error("Maskenin boyut veya voxel aralığı bilgileri eksik.");
+  if(m.data.length!==m.nx*m.ny*m.nz)throw new Error("Maske veri uzunluğu ile boyut bilgileri uyuşmuyor.");
+  return m;
+}
+function countActive(a){let n=0;for(let i=0;i<a.length;i++)if(a[i]>0)n++;return n;}
+
+function prepareGrid(mask,maxEdge){
+  const maxDim=Math.max(mask.nx,mask.ny,mask.nz);
+  const stride=Math.max(1,Math.ceil(maxDim/maxEdge));
+  const sx=Math.ceil(mask.nx/stride),sy=Math.ceil(mask.ny/stride),sz=Math.ceil(mask.nz/stride);
+  const pad=8,nx=sx+2*pad,ny=sy+2*pad,nz=sz+2*pad;
+  const dx=mask.dx*stride,dy=mask.dy*stride,dz=mask.dz*stride;
+  const total=nx*ny*nz;
+  if(total>600000)throw new Error("Hesaplama ızgarası çok büyük. Daha düşük ızgara çözünürlüğü seçin.");
+  const u=new Float32Array(total);
+  const src=mask.data;
+  for(let z=0;z<sz;z++)for(let y=0;y<sy;y++)for(let x=0;x<sx;x++){
+    const ox=Math.min(mask.nx-1,x*stride),oy=Math.min(mask.ny-1,y*stride),oz=Math.min(mask.nz-1,z*stride);
+    const v=src[ox+mask.nx*(oy+mask.ny*oz)];
+    if(v!==0)u[(x+pad)+nx*((y+pad)+ny*(z+pad))]=1;
+  }
+  if(countActive(u)===0)throw new Error("Örnekleme sonrasında maskede aktif voxel bulunamadı.");
+  return {u,nx,ny,nz,dx,dy,dz,stride,pad,sourceDimensions:[mask.nx,mask.ny,mask.nz]};
+}
+
+function solveReactionDiffusion(mask,opts,onProgress){
+  const g=prepareGrid(mask,opts.maxEdge),{nx,ny,nz,dx,dy,dz}=g;
+  const D=opts.D,rho=opts.rho,days=opts.days;
+  const invx=1/(dx*dx),invy=1/(dy*dy),invz=1/(dz*dz);
+  const diffusionLimit=1/(2*D*(invx+invy+invz));
+  const reactionLimit=0.2/rho;
+  const dt=Math.min(diffusionLimit,reactionLimit,1.0);
+  const steps=Math.ceil(days/dt);
+  if(!Number.isFinite(steps)||steps>3000)throw new Error("Bu parametrelerle 3000'den fazla zaman adımı gerekiyor. Daha düşük D/ρ veya daha kısa süreyle deneyin.");
+  const actualDt=days/steps;
+  let current=g.u,next=new Float32Array(current.length);
+  const snapshots=[],targets=[0,Math.round(days*.25),Math.round(days*.5),Math.round(days*.75),days].filter((v,i,a)=>a.indexOf(v)===i);
+  let targetIndex=0;
+  const saveSnapshot=(day)=>snapshots.push({day,field:new Float32Array(current)});
+  saveSnapshot(0);targetIndex=1;
+  const plane=nx*ny;
+  for(let step=1;step<=steps;step++){
+    for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+      const i=x+nx*(y+ny*z),c=current[i];
+      const xm=x?current[i-1]:c,xp=x<nx-1?current[i+1]:c;
+      const ym=y?current[i-nx]:c,yp=y<ny-1?current[i+nx]:c;
+      const zm=z?current[i-plane]:c,zp=z<nz-1?current[i+plane]:c;
+      const lap=(xp-2*c+xm)*invx+(yp-2*c+ym)*invy+(zp-2*c+zm)*invz;
+      const reaction=rho*c*(1-c);
+      let value=c+actualDt*(D*lap+reaction);
+      if(value<0)value=0;else if(value>1)value=1;
+      next[i]=value;
+    }
+    const tmp=current;current=next;next=tmp;
+    const day=step*actualDt;
+    if(targetIndex<targets.length&&day+actualDt*.51>=targets[targetIndex]){
+      saveSnapshot(targets[targetIndex]);targetIndex++;
+    }
+    if(step%Math.max(1,Math.floor(steps/20))===0)onProgress(Math.round(step/steps*100));
+  }
+  if(snapshots.at(-1).day!==days)saveSnapshot(days);
+  let maxDensity=0;for(let i=0;i<current.length;i++)if(current[i]>maxDensity)maxDensity=current[i];
+  return {grid:{nx,ny,nz,dx,dy,dz,stride:g.stride,pad:g.pad,sourceDimensions:g.sourceDimensions},snapshots,initialActive:countActive(g.u),finalActive:countActive(current),maxDensity,dt:actualDt,steps,D,rho,days,threshold:.25};
+}
+
+let scene,camera,renderer,controls,tumorMesh=null;
+let THREE_REF=null;
+function disposeTumor(){if(tumorMesh){scene.remove(tumorMesh);tumorMesh.geometry.dispose();tumorMesh.material.dispose();tumorMesh=null;}}
+function makeDensitySurface(snapshot,grid,threshold){
+  const {nx,ny,nz,dx,dy,dz,pad}=grid,field=snapshot.field;
+  const vertices=[],indices=[];
+  const faces=[
+    {d:[-1,0,0],c:[[0,0,0],[0,1,0],[0,1,1],[0,0,1]]},
+    {d:[1,0,0],c:[[1,0,0],[1,0,1],[1,1,1],[1,1,0]]},
+    {d:[0,-1,0],c:[[0,0,0],[0,0,1],[1,0,1],[1,0,0]]},
+    {d:[0,1,0],c:[[0,1,0],[1,1,0],[1,1,1],[0,1,1]]},
+    {d:[0,0,-1],c:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]]},
+    {d:[0,0,1],c:[[0,0,1],[0,1,1],[1,1,1],[1,0,1]]}
+  ];
+  const inside=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<nx&&y<ny&&z<nz&&field[x+nx*(y+ny*z)]>=threshold;
+  const scale=90/Math.max(nx*dx,ny*dy,nz*dz),cx=(nx-1)/2,cy=(ny-1)/2,cz=(nz-1)/2;
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+    if(!inside(x,y,z))continue;
+    for(const f of faces){
+      if(inside(x+f.d[0],y+f.d[1],z+f.d[2]))continue;
+      const base=vertices.length/3;
+      for(const c of f.c)vertices.push(((x+c[0]-cx)*dx)*scale,((y+c[1]-cy)*dy)*scale,((z+c[2]-cz)*dz)*scale);
+      indices.push(base,base+1,base+2,base,base+2,base+3);
+    }
+  }
+  if(!vertices.length)throw new Error("Bu zaman noktasında seçilen yoğunluk eşiğinin üzerinde yüzey oluşmadı.");
+  const geo=new THREE_REF.BufferGeometry();
+  geo.setAttribute("position",new THREE_REF.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+  const mat=new THREE_REF.MeshPhysicalMaterial({color:0xff526d,roughness:.48,metalness:.03,side:THREE_REF.DoubleSide,clearcoat:.25});
+  return new THREE_REF.Mesh(geo,mat);
+}
+function showSnapshot(index){
+  if(!reactionResults)return;
+  try{
+    const snap=reactionResults.snapshots[index];disposeTumor();
+    tumorMesh=makeDensitySurface(snap,reactionResults.grid,reactionResults.threshold);scene.add(tumorMesh);
+    set3DStatus("Hesaplanan hücre yoğunluğu yüzeyi gösteriliyor: "+snap.day+" gün. Eşik u ≥ 0,25.","success");
+  }catch(e){set3DStatus(e.message,"warning");}
+}
+async function initialize3D(){
+  const THREE=await import("three");const {OrbitControls}=await import("three/addons/controls/OrbitControls.js");THREE_REF=THREE;
+  const container=$("tumor3DViewer");scene=new THREE.Scene();scene.background=new THREE.Color(0x080d14);
+  camera=new THREE.PerspectiveCamera(40,container.clientWidth/container.clientHeight,.1,2000);camera.position.set(0,0,150);
+  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(container.clientWidth,container.clientHeight);container.replaceChildren(renderer.domElement);
+  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+  scene.add(new THREE.HemisphereLight(0xffffff,0x263448,2));
+  const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(50,80,100);scene.add(light);
+  const animate=()=>{requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
+  window.addEventListener("resize",()=>{if(!renderer)return;const w=container.clientWidth,h=container.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);});
+}
+$("reset3DButton").addEventListener("click",()=>{if(!camera||!controls)return;camera.position.set(0,0,150);controls.target.set(0,0,0);controls.update();});
+$("snapshotSelect").addEventListener("change",e=>showSnapshot(Number(e.target.value)));
+
+$("run3DButton").addEventListener("click",async()=>{
+  const button=$("run3DButton");button.disabled=true;reactionResults=null;
+  try{
+    setSolverStatus("MRI maskesi okunuyor...");currentMask=await getStoredMask();
+    const D=Number($("diffusion").value),rho=Number($("rho").value),days=Number($("simulationDays").value),maxEdge=Number($("gridMax").value);
+    if(!(D>0&&D<=10&&rho>0&&rho<=1&&Number.isInteger(days)&&days>=1&&days<=3650))throw new Error("D, ρ veya simülasyon süresi geçersiz.");
+    setSolverStatus("3B reaksiyon-difüzyon denklemi hesaplanıyor. Büyük maskelerde birkaç dakika sürebilir...");
+    await new Promise(resolve=>setTimeout(resolve,30));
+    reactionResults=solveReactionDiffusion(currentMask,{D,rho,days,maxEdge},p=>setSolverStatus("Sayısal çözüm devam ediyor: %"+p));
+    const select=$("snapshotSelect");select.replaceChildren();
+    reactionResults.snapshots.forEach((s,i)=>{const opt=document.createElement("option");opt.value=String(i);opt.textContent=s.day+". gün";select.appendChild(opt);});
+    select.disabled=false;select.value=String(reactionResults.snapshots.length-1);
+    showSnapshot(reactionResults.snapshots.length-1);
+    $("metricInitial").textContent=reactionResults.initialActive.toLocaleString("tr-TR");
+    $("metricFinal").textContent=reactionResults.finalActive.toLocaleString("tr-TR");
+    $("metricDensity").textContent=reactionResults.maxDensity.toFixed(4);
+    $("metricDt").textContent=reactionResults.dt.toFixed(4)+" gün";
+    $("modelSummary").textContent="Izgara: "+reactionResults.grid.nx+" × "+reactionResults.grid.ny+" × "+reactionResults.grid.nz+" voxel. Kaynak MRI boyutu: "+reactionResults.grid.sourceDimensions.join(" × ")+". Örnekleme adımı: "+reactionResults.grid.stride+". Toplam "+reactionResults.steps+" zaman adımı kullanıldı. D="+D+" mm²/gün; ρ="+rho+" gün⁻¹. Yüzey eşiği u ≥ 0,25.";
+    setSolverStatus("3B reaksiyon-difüzyon simülasyonu tamamlandı.","success");
+    setStatus("3B biyofiziksel model hesaplandı. Sonuçlar araştırma amaçlıdır.","success");
+  }catch(e){console.error(e);setSolverStatus(e.message,"error");setStatus("3B simülasyon tamamlanamadı.","warning");}
+  finally{button.disabled=false;}
+});
+
+$("saveButton").addEventListener("click",()=>{
+  if(!window.RADIOGEN){$("saveStatus").textContent="Ortak veri sistemi yüklenemedi.";return;}
+  if(!logisticResults&&!reactionResults){$("saveStatus").textContent="Önce en az bir modeli çalıştırmalısınız.";return;}
+  const payload={logistic:logisticResults?{model:logisticResults.model,parameters:logisticResults.parameters,results:logisticResults.results}:null,
+    reactionDiffusion:reactionResults?{model:"3D Reaction-Diffusion",equation:"∂u/∂t = D∇²u + ρu(1-u)",parameters:{D_mm2PerDay:reactionResults.D,rho_perDay:reactionResults.rho,days:reactionResults.days,grid:reactionResults.grid,dt:reactionResults.dt,steps:reactionResults.steps,threshold:reactionResults.threshold},summary:{initialActiveVoxels:reactionResults.initialActive,finalActiveVoxels:reactionResults.finalActive,maxDensity:reactionResults.maxDensity},scientificNote:"Theoretical research simulation; not a clinical prediction."}:null,
+    createdAt:new Date().toISOString()};
+  const ok=RADIOGEN.set("growth",payload);$("saveStatus").textContent=ok?"Model parametreleri ve özet sonuçlar RADIOGEN veri merkezine kaydedildi.":"Veriler kaydedilemedi.";
+});
+
+loadMRIData();
+(async()=>{try{await initialize3D();set3DStatus("3B görüntüleyici hazır. Reaksiyon-difüzyon simülasyonunu çalıştırın.");}catch(e){console.error(e);set3DStatus("3B görüntüleyici başlatılamadı: "+e.message,"error");}})();
+</script>
+</body>
+</html>

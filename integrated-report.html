@@ -1,0 +1,537 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RADIOGEN-SURG | Bütünleşik Araştırma Raporu</title>
+
+<script src="./radiogen-data.js"></script>
+
+<style>
+:root {
+    --bg:#0c121b;
+    --panel:#172331;
+    --panel2:#202f40;
+    --border:#40536a;
+    --text:#edf3f8;
+    --muted:#aab8c7;
+    --accent:#d99a87;
+}
+* { box-sizing:border-box; }
+
+body {
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:Arial,sans-serif;
+}
+
+header {
+    padding:25px;
+    background:#151f2c;
+    border-bottom:1px solid var(--border);
+}
+
+header h1 {
+    color:#e8b7a5;
+    letter-spacing:3px;
+    margin:10px 0;
+}
+
+header p { color:var(--muted); }
+
+.back-link {
+    color:#e8b7a5;
+    text-decoration:none;
+    font-weight:bold;
+}
+
+main {
+    max-width:1200px;
+    margin:auto;
+    padding:22px;
+}
+
+.panel {
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:20px;
+    margin-bottom:20px;
+}
+
+h2 { color:#e8b7a5; }
+
+h3 { color:#e8b7a5; }
+
+.info {
+    color:var(--muted);
+    line-height:1.7;
+    font-size:13px;
+}
+
+.status {
+    padding:13px;
+    border-radius:8px;
+    background:#26394e;
+    margin-bottom:18px;
+    line-height:1.6;
+}
+
+.status.warning { background:#51432c; }
+.status.success { background:#244b3b; }
+
+.grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:13px;
+}
+
+.metric {
+    padding:17px;
+    border-radius:9px;
+    background:var(--panel2);
+    color:var(--muted);
+    font-size:13px;
+}
+
+.metric strong {
+    display:block;
+    color:#e8b7a5;
+    font-size:21px;
+    margin-top:9px;
+    overflow-wrap:anywhere;
+}
+
+table {
+    width:100%;
+    border-collapse:collapse;
+    min-width:650px;
+}
+
+th,td {
+    border-bottom:1px solid var(--border);
+    padding:12px;
+    text-align:left;
+    font-size:13px;
+}
+
+th { color:#e8b7a5; }
+
+.table-wrapper {
+    overflow-x:auto;
+}
+
+button {
+    background:#b97d6c;
+    color:white;
+    border:0;
+    border-radius:7px;
+    padding:12px 17px;
+    cursor:pointer;
+    font-weight:bold;
+    margin:5px;
+}
+
+button:hover { background:#d99a87; }
+
+button.secondary { background:#40536a; }
+
+.empty {
+    color:var(--muted);
+    padding:15px 0;
+}
+
+footer {
+    text-align:center;
+    padding:20px;
+    color:#8796a7;
+    font-size:12px;
+}
+
+@media print {
+    body { background:white; color:#111; }
+    header,.panel { background:white; color:#111; }
+    .panel { border:1px solid #bbb; }
+    h2,h3,header h1 { color:#754d42; }
+    .info,.metric { color:#333; }
+    .metric strong { color:#754d42; }
+    button,.back-link { display:none; }
+    th,td { color:#111; border-color:#bbb; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <a href="./index.html" class="back-link">← Ana Sayfaya Dön</a>
+    <h1>RADIOGEN-SURG</h1>
+    <p>Bütünleşik Araştırma Raporu</p>
+</header>
+
+<main>
+
+<div id="reportStatus" class="status">
+    Rapor verileri okunuyor...
+</div>
+
+<section class="panel">
+    <h2>1. Araştırma Raporu Bilgileri</h2>
+    <p class="info">
+        Bu rapor, MRI ve moleküler analiz modüllerinde
+        oluşturulan araştırma verilerini bir araya getirir.
+    </p>
+
+    <div class="grid">
+        <div class="metric">
+            Rapor oluşturulma tarihi
+            <strong id="reportDate">-</strong>
+        </div>
+        <div class="metric">
+            MRI verisi
+            <strong id="mriStatus">-</strong>
+        </div>
+        <div class="metric">
+            Moleküler veri
+            <strong id="molecularStatus">-</strong>
+        </div>
+        <div class="metric">
+            Moleküler kayıt sayısı
+            <strong id="totalMolecular">0</strong>
+        </div>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>2. MRI Analiz Sonuçları</h2>
+
+    <div class="grid">
+        <div class="metric">
+            T1 görüntüsü
+            <strong id="t1Status">Yok</strong>
+        </div>
+        <div class="metric">
+            T1ce görüntüsü
+            <strong id="t1ceStatus">Yok</strong>
+        </div>
+        <div class="metric">
+            T2 görüntüsü
+            <strong id="t2Status">Yok</strong>
+        </div>
+        <div class="metric">
+            FLAIR görüntüsü
+            <strong id="flairStatus">Yok</strong>
+        </div>
+        <div class="metric">
+            Segmentasyon maskesi
+            <strong id="maskStatus">Yok</strong>
+        </div>
+        <div class="metric">
+            3B model
+            <strong id="modelStatus">Oluşturulmadı</strong>
+        </div>
+        <div class="metric">
+            Maskedeki sıfırdan farklı voxel
+            <strong id="voxelCount">-</strong>
+        </div>
+        <div class="metric">
+            Tahmini segmentasyon hacmi
+            <strong id="tumorVolume">-</strong>
+        </div>
+    </div>
+
+    <h3>Yüklenen görüntü bilgileri</h3>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Sekans</th>
+                    <th>Dosya</th>
+                    <th>Boyutlar</th>
+                    <th>Voxel boyutu</th>
+                </tr>
+            </thead>
+            <tbody id="mriTable"></tbody>
+        </table>
+    </div>
+
+    <p class="info" id="mriLimitations">
+        MRI verisi henüz bulunmuyor.
+    </p>
+</section>
+
+<section class="panel">
+    <h2>3. Moleküler Analiz Sonuçları</h2>
+
+    <div class="grid">
+        <div class="metric">
+            miRNA kayıtları
+            <strong id="mirnaCount">0</strong>
+        </div>
+        <div class="metric">
+            ctDNA kayıtları
+            <strong id="ctdnaCount">0</strong>
+        </div>
+        <div class="metric">
+            Mutasyon kayıtları
+            <strong id="mutationCount">0</strong>
+        </div>
+        <div class="metric">
+            MGMT kayıtları
+            <strong id="mgmtCount">0</strong>
+        </div>
+    </div>
+
+    <h3>Moleküler belirteç tablosu</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Kategori</th>
+                    <th>Belirteç</th>
+                    <th>Değer</th>
+                    <th>Birim</th>
+                    <th>Kaynak</th>
+                    <th>Açıklama</th>
+                </tr>
+            </thead>
+            <tbody id="molecularTable"></tbody>
+        </table>
+    </div>
+
+    <p class="info">
+        Moleküler değerler araştırma verisi olarak gösterilir.
+        Klinik yorum veya tedavi önerisi üretilmez.
+    </p>
+</section>
+
+<section class="panel">
+    <h2>4. Veri Bütünlüğü ve Sınırlılıklar</h2>
+    <div id="integrityNotes" class="info">
+        Veri kontrolü bekleniyor.
+    </div>
+</section>
+
+<section class="panel">
+    <h2>5. Rapor İşlemleri</h2>
+
+    <button onclick="window.print()">
+        RAPORU YAZDIR / PDF OLARAK KAYDET
+    </button>
+
+    <button id="refreshButton" class="secondary">
+        VERİLERİ YENİLE
+    </button>
+
+    <button id="exportButton" class="secondary">
+        VERİLERİ JSON OLARAK İNDİR
+    </button>
+</section>
+
+</main>
+
+<footer>
+    RADIOGEN-SURG | Eğitim ve araştırma amaçlı prototip
+</footer>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+function setText(id,value) {
+    $(id).textContent = value;
+}
+
+function addRow(tableId,values) {
+    const row=document.createElement("tr");
+
+    for(const value of values) {
+        const cell=document.createElement("td");
+        cell.textContent =
+            value === null || value === undefined ? "-" : String(value);
+        row.appendChild(cell);
+    }
+
+    $(tableId).appendChild(row);
+}
+
+function renderReport() {
+    const all = window.RADIOGEN
+        ? RADIOGEN.getAll()
+        : {};
+
+    const mri = all.mri?.data || null;
+    const molecular = all.molecular?.data || null;
+
+    setText("reportDate",new Date().toLocaleString("tr-TR"));
+
+    setText("mriStatus",mri ? "Veri mevcut" : "Veri bulunamadı");
+    setText("molecularStatus",molecular ? "Veri mevcut" : "Veri bulunamadı");
+
+    $("mriTable").replaceChildren();
+    $("molecularTable").replaceChildren();
+
+    if(mri) {
+        const sequences=mri.sequences || {};
+
+        for(const key of ["T1","T1ce","T2","FLAIR"]) {
+            const sequence=sequences[key];
+
+            setText(
+                key.toLowerCase()+"Status",
+                sequence ? "Yüklendi" : "Yok"
+            );
+
+            if(sequence) {
+                addRow("mriTable",[
+                    key,
+                    sequence.fileName,
+                    sequence.dimensions?.join(" × "),
+                    sequence.voxelSize?.join(" × ")
+                ]);
+            }
+        }
+
+        const mask=mri.segmentation;
+
+        setText("maskStatus",mask ? "Yüklendi" : "Yok");
+        setText(
+            "modelStatus",
+            mri.threeDModel?.created ? "Oluşturuldu" : "Oluşturulmadı"
+        );
+
+        setText(
+            "voxelCount",
+            mask?.nonZeroVoxelCount?.toLocaleString("tr-TR") ?? "-"
+        );
+
+        setText(
+            "tumorVolume",
+            mask?.estimatedVolumeCm3 !== undefined
+                ? mask.estimatedVolumeCm3.toFixed(2)+" cm³"
+                : "-"
+        );
+
+        if(mask) {
+            addRow("mriTable",[
+                "Mask",
+                mask.fileName,
+                mask.dimensions?.join(" × "),
+                mask.voxelSize?.join(" × ")
+            ]);
+        }
+
+        setText(
+            "mriLimitations",
+            (mri.scientificLimitations || []).join(" ")
+        );
+    } else {
+        for(const id of ["t1Status","t1ceStatus","t2Status","flairStatus"]) {
+            setText(id,"Yok");
+        }
+        setText("maskStatus","Yok");
+        setText("modelStatus","Oluşturulmadı");
+        setText("voxelCount","-");
+        setText("tumorVolume","-");
+        setText("mriLimitations","Henüz MRI verisi aktarılmamış.");
+    }
+
+    const records=Array.isArray(molecular)
+        ? molecular
+        : Array.isArray(molecular?.records)
+            ? molecular.records
+            : [];
+
+    setText("totalMolecular",records.length);
+
+    const categories={
+        mirna:0,
+        ctdna:0,
+        mutation:0,
+        mgmt:0
+    };
+
+    for(const record of records) {
+        const category=String(record.category || "").toLowerCase();
+
+        if(category==="mirna") categories.mirna++;
+        else if(category==="ctdna") categories.ctdna++;
+        else if(category.includes("mutasyon") || category.includes("mutation")) categories.mutation++;
+        else if(category==="mgmt") categories.mgmt++;
+
+        addRow("molecularTable",[
+            record.category,
+            record.marker,
+            record.value,
+            record.unit,
+            record.source,
+            record.description
+        ]);
+    }
+
+    setText("mirnaCount",categories.mirna);
+    setText("ctdnaCount",categories.ctdna);
+    setText("mutationCount",categories.mutation);
+    setText("mgmtCount",categories.mgmt);
+
+    const notes=[];
+
+    if(!mri) notes.push("MRI verisi henüz aktarılmamış.");
+    if(!molecular) notes.push("Moleküler veri henüz aktarılmamış.");
+    if(mri && !mri.segmentation) notes.push("MRI segmentasyon maskesi bulunmuyor.");
+    if(mri && !mri.threeDModel?.created) notes.push("3B model oluşturulma kaydı bulunmuyor.");
+    if(molecular && records.length===0) notes.push("Moleküler kayıt listesi boş veya beklenen biçimde değil.");
+
+    if(notes.length===0) {
+        notes.push("Ortak veri merkezinde iki modüle ait kayıtlar bulundu. Bu kontrol yalnızca kayıt varlığını doğrular; bilimsel geçerliliği veya anatomik hizalanmayı doğrulamaz.");
+    }
+
+    $("integrityNotes").replaceChildren();
+
+    for(const note of notes) {
+        const p=document.createElement("p");
+        p.textContent="• "+note;
+        $("integrityNotes").appendChild(p);
+    }
+
+    const complete=!!mri && !!molecular && records.length>0;
+
+    $("reportStatus").textContent=complete
+        ? "MRI ve moleküler veri kayıtları bulundu."
+        : "Rapor sayfası hazır. Bazı modüllerin verileri henüz aktarılmamış.";
+
+    $("reportStatus").className=
+        "status "+(complete?"success":"warning");
+}
+
+$("refreshButton").addEventListener("click",renderReport);
+
+$("exportButton").addEventListener("click",()=>{
+    const all=window.RADIOGEN
+        ? RADIOGEN.getAll()
+        : {};
+
+    const blob=new Blob(
+        [JSON.stringify(all,null,2)],
+        {type:"application/json"}
+    );
+
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+
+    link.href=url;
+    link.download="RADIOGEN-SURG-Research-Report.json";
+    link.click();
+
+    URL.revokeObjectURL(url);
+});
+
+renderReport();
+</script>
+
+</body>
+</html>

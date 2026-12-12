@@ -1,0 +1,1075 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RADIOGEN-SURG | MRI Analysis</title>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<style>
+:root {
+  --bg:#0c121b;
+  --panel:#172331;
+  --panel2:#202f40;
+  --border:#40536a;
+  --text:#edf3f8;
+  --muted:#aab8c7;
+  --accent:#d99a87;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+header {
+  padding:25px;
+  background:#151f2c;
+  border-bottom:1px solid var(--border);
+}
+header h1 {
+  margin:0;
+  color:#e8b7a5;
+  letter-spacing:3px;
+}
+header p { color:var(--muted); }
+.home-link {
+  display:inline-block;
+  color:#e8b7a5;
+  text-decoration:none;
+  margin-bottom:15px;
+  font-weight:bold;
+}
+.home-link:hover { color:white; }
+main { max-width:1450px; margin:auto; padding:20px; }
+.panel {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:20px;
+  margin-bottom:20px;
+}
+h2 { color:#e8b7a5; font-size:20px; }
+h3 { font-size:15px; color:#dce6ef; }
+.info {
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.7;
+}
+.status {
+  padding:13px;
+  border-radius:8px;
+  background:#26394e;
+  margin-bottom:18px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.status.error { background:#542f39; }
+.status.success { background:#244b3b; }
+.upload-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:14px;
+}
+.upload {
+  background:var(--panel2);
+  padding:15px;
+  border-radius:9px;
+  border:1px solid var(--border);
+}
+.upload label {
+  display:block;
+  margin-bottom:10px;
+  font-weight:bold;
+}
+input[type=file] {
+  width:100%;
+  font-size:12px;
+  color:white;
+}
+.file-status {
+  color:var(--muted);
+  font-size:12px;
+  margin-top:10px;
+  overflow-wrap:anywhere;
+}
+.viewer-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  gap:15px;
+}
+.view {
+  background:#080d14;
+  padding:12px;
+  border-radius:9px;
+  overflow:hidden;
+}
+.slice {
+  display:block;
+  width:100%;
+  height:auto;
+  background:black;
+}
+input[type=range] {
+  width:100%;
+  accent-color:#d99a87;
+}
+select {
+  background:#26394e;
+  color:white;
+  padding:9px;
+  border:1px solid var(--border);
+  border-radius:6px;
+}
+button {
+  background:#b97d6c;
+  color:white;
+  border:0;
+  border-radius:7px;
+  padding:11px 15px;
+  margin:4px;
+  cursor:pointer;
+  font-weight:bold;
+}
+button:hover { background:#d99a87; }
+button.secondary { background:#40536a; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.actions { margin:12px 0; }
+.viewer3d {
+  height:570px;
+  width:100%;
+  background:#080d14;
+  border-radius:10px;
+  overflow:hidden;
+}
+.viewer3d canvas { display:block; }
+.metric-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:12px;
+}
+.metric {
+  background:var(--panel2);
+  padding:15px;
+  border-radius:8px;
+  color:var(--muted);
+  font-size:13px;
+}
+.metric strong {
+  display:block;
+  color:#e8b7a5;
+  font-size:18px;
+  margin-top:8px;
+  overflow-wrap:anywhere;
+}
+footer {
+  text-align:center;
+  padding:20px;
+  color:#8796a7;
+  font-size:12px;
+}
+@media(max-width:600px) {
+  main { padding:10px; }
+  .viewer3d { height:380px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <a href="./index.html" class="home-link">← Ana Sayfaya Dön</a>
+  <h1>RADIOGEN-SURG</h1>
+  <p>Glioblastoma MRI Analysis and 3D Visualization Platform</p>
+</header>
+
+<main>
+
+<div id="status" class="status">
+  Uygulama başlatılıyor...
+</div>
+
+<section class="panel">
+<h2>1. MR ve Segmentasyon Dosyaları</h2>
+<p class="info">
+NIfTI formatındaki .nii veya .nii.gz dosyalarını yükleyin.
+Bu prototip araştırma amaçlıdır.
+</p>
+
+<div class="upload-grid">
+  <div class="upload">
+    <label>T1 MR</label>
+    <input type="file" id="fileT1" accept=".nii,.nii.gz">
+    <div class="file-status" id="infoT1">Dosya bekleniyor.</div>
+  </div>
+  <div class="upload">
+    <label>T1ce MR</label>
+    <input type="file" id="fileT1ce" accept=".nii,.nii.gz">
+    <div class="file-status" id="infoT1ce">Dosya bekleniyor.</div>
+  </div>
+  <div class="upload">
+    <label>T2 MR</label>
+    <input type="file" id="fileT2" accept=".nii,.nii.gz">
+    <div class="file-status" id="infoT2">Dosya bekleniyor.</div>
+  </div>
+  <div class="upload">
+    <label>FLAIR MR</label>
+    <input type="file" id="fileFLAIR" accept=".nii,.nii.gz">
+    <div class="file-status" id="infoFLAIR">Dosya bekleniyor.</div>
+  </div>
+  <div class="upload">
+    <label>Segmentasyon Maskesi</label>
+    <input type="file" id="fileMask" accept=".nii,.nii.gz">
+    <div class="file-status" id="infoMask">Dosya bekleniyor.</div>
+  </div>
+</div>
+</section>
+
+<section class="panel">
+<h2>2. Çok Düzlemli MR Görüntüleme</h2>
+<p class="info">
+Üç anatomik düzlem birbirinden bağımsız olarak incelenebilir.
+</p>
+
+<label>MR sekansı:</label>
+<select id="modality">
+  <option value="T1">T1</option>
+  <option value="T1ce">T1ce</option>
+  <option value="T2">T2</option>
+  <option value="FLAIR">FLAIR</option>
+</select>
+
+<div class="actions">
+  <label>Axial kesit</label>
+  <input id="axialSlider" type="range" min="0" max="0" value="0" disabled>
+  <span id="axialLabel">-</span>
+</div>
+<div class="actions">
+  <label>Coronal kesit</label>
+  <input id="coronalSlider" type="range" min="0" max="0" value="0" disabled>
+  <span id="coronalLabel">-</span>
+</div>
+<div class="actions">
+  <label>Sagittal kesit</label>
+  <input id="sagittalSlider" type="range" min="0" max="0" value="0" disabled>
+  <span id="sagittalLabel">-</span>
+</div>
+
+<div class="viewer-grid">
+  <div class="view">
+    <h3>AXIAL</h3>
+    <canvas id="axialCanvas" class="slice" width="256" height="256"></canvas>
+  </div>
+  <div class="view">
+    <h3>CORONAL</h3>
+    <canvas id="coronalCanvas" class="slice" width="256" height="256"></canvas>
+  </div>
+  <div class="view">
+    <h3>SAGITTAL</h3>
+    <canvas id="sagittalCanvas" class="slice" width="256" height="256"></canvas>
+  </div>
+</div>
+</section>
+
+<section class="panel">
+<h2>3. 3B Beyin ve Tümör Modeli</h2>
+<p class="info">
+T1 MR verisinden yaklaşık beyin yüzeyi, segmentasyon
+maskesinden tümör yüzeyi oluşturulur.
+</p>
+
+<div class="actions">
+  <button id="create3D">3B MODEL OLUŞTUR</button>
+  <button id="both">Beyin + Tümör</button>
+  <button id="brainOnly" class="secondary">Yalnızca Beyin</button>
+  <button id="tumorOnly" class="secondary">Yalnızca Tümör</button>
+  <button id="resetCamera" class="secondary">Kamerayı Sıfırla</button>
+  <button id="wireframe" class="secondary">Tel Kafes</button>
+</div>
+
+<div id="viewer3d" class="viewer3d"></div>
+<p class="info" id="modelStatus">T1 MR ve segmentasyon maskesi bekleniyor.</p>
+</section>
+
+<section class="panel">
+<h2>4. Segmentasyon Ölçümleri</h2>
+
+<div class="metric-grid">
+  <div class="metric">
+    Voxel boyutu
+    <strong id="voxelSize">-</strong>
+  </div>
+  <div class="metric">
+    Maskede sıfırdan farklı voxel
+    <strong id="voxelCount">-</strong>
+  </div>
+  <div class="metric">
+    Yaklaşık maske hacmi
+    <strong id="tumorVolume">-</strong>
+  </div>
+</div>
+
+<p class="info" id="measurementNote">Segmentasyon maskesi bekleniyor.</p>
+
+<div class="actions">
+  <button id="sendMRIReport">MRI SONUÇLARINI RAPORA AKTAR</button>
+  <span id="reportTransferStatus" class="info">Henüz aktarım yapılmadı.</span>
+</div>
+</section>
+
+<section class="panel">
+<h2>5. Bilimsel Sınırlar</h2>
+<p class="info">
+Bu uygulama eğitim ve araştırma amaçlı bir prototiptir.
+Klinik tanı veya cerrahi karar amacıyla kullanılamaz.
+Beyin yüzeyi T1 görüntüsünden yaklaşık eşikleme yöntemiyle
+oluşturulur; gerçek anatomik beyin segmentasyonu değildir.
+Tümör yüzeyi maskeden üretilir. Bu sürümde NIfTI affine
+dönüşümleri ve farklı dosyalar arasındaki anatomik kayıt
+tam olarak uygulanmamaktadır. MR ve maske modellerinin
+anatomik hizalanması garanti edilmez.
+</p>
+</section>
+
+</main>
+
+<footer>RADIOGEN-SURG | Research Prototype</footer>
+
+<script src="./radiogen-data.js"></script>
+<script src="./radiogen-mask-db.js"></script>
+
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import * as nifti from "https://cdn.jsdelivr.net/npm/nifti-reader-js@0.8.1/+esm";
+
+const $ = id => document.getElementById(id);
+
+const volumes = {
+  T1:null, T1ce:null, T2:null, FLAIR:null, Mask:null
+};
+
+const uploadedFileNames = {
+  T1:null, T1ce:null, T2:null, FLAIR:null, Mask:null
+};
+
+let activeVolume = null;
+let scene,camera,renderer,controls;
+let brainMesh=null,tumorMesh=null;
+let wireframe=false;
+let is3DModelCreated=false;
+
+function status(message,type="") {
+  $("status").textContent=message;
+  $("status").className="status "+type;
+}
+
+function indexOf(x,y,z,v) {
+  return x+v.nx*(y+v.ny*z);
+}
+
+/* NIFTI OKUMA */
+
+function getVoxelData(header,image) {
+  const buffer = image instanceof ArrayBuffer
+    ? image
+    : image.buffer.slice(image.byteOffset,image.byteOffset+image.byteLength);
+
+  const view=new DataView(buffer);
+  const count=header.dims[1]*header.dims[2]*header.dims[3];
+  const little=header.littleEndian!==false;
+  const type=header.datatypeCode;
+
+  const bytes={
+    2:1,4:2,8:4,16:4,64:8,
+    256:1,512:2,768:4,1024:8,1280:8
+  }[type];
+
+  if(!bytes) throw new Error("Desteklenmeyen veri tipi: "+type);
+  if(view.byteLength<count*bytes) throw new Error("NIfTI görüntü verisi eksik.");
+
+  const slope=Number(header.scl_slope);
+  const scale=Number.isFinite(slope)&&slope!==0?slope:1;
+  const intercept=Number(header.scl_inter)||0;
+  const result=new Float32Array(count);
+
+  for(let i=0;i<count;i++) {
+    const p=i*bytes;
+    let value;
+
+    switch(type) {
+      case 2: value=view.getUint8(p); break;
+      case 4: value=view.getInt16(p,little); break;
+      case 8: value=view.getInt32(p,little); break;
+      case 16: value=view.getFloat32(p,little); break;
+      case 64: value=view.getFloat64(p,little); break;
+      case 256: value=view.getInt8(p); break;
+      case 512: value=view.getUint16(p,little); break;
+      case 768: value=view.getUint32(p,little); break;
+      case 1024: value=Number(view.getBigInt64(p,little)); break;
+      case 1280: value=Number(view.getBigUint64(p,little)); break;
+    }
+    result[i]=value*scale+intercept;
+  }
+  return result;
+}
+
+async function readNifti(file) {
+  let buffer=await file.arrayBuffer();
+
+  if(nifti.isCompressed(buffer)) buffer=nifti.decompress(buffer);
+  if(!nifti.isNIFTI(buffer)) throw new Error("Geçerli NIfTI dosyası değil.");
+
+  const header=nifti.readHeader(buffer);
+  const nx=header.dims[1], ny=header.dims[2], nz=header.dims[3];
+
+  if(!nx||!ny||!nz) throw new Error("Görüntü boyutları okunamadı.");
+  if(header.dims[0]>3 && header.dims[4]>1) {
+    throw new Error("Bu sürüm 4B zaman serisi dosyalarını desteklemiyor.");
+  }
+
+  const image=nifti.readImage(header,buffer);
+  const data=getVoxelData(header,image);
+
+  return {
+    header,data,nx,ny,nz,
+    dx:Math.abs(header.pixDims[1])||1,
+    dy:Math.abs(header.pixDims[2])||1,
+    dz:Math.abs(header.pixDims[3])||1
+  };
+}
+
+/* ORTAK RAPOR VERİSİ */
+
+/* SEGMENTASYON MASKESİNİ KAYDET */
+
+async function saveSegmentationMask(volume) {
+    if (!window.RADIOGEN_MASK_DB) {
+        throw new Error("Maske veri tabanı modülü yüklenemedi.");
+    }
+
+    if (!volume || !volume.data) {
+        throw new Error("Kaydedilecek maske bulunamadı.");
+    }
+
+    await RADIOGEN_MASK_DB.saveMask(volume);
+
+    return true;
+}
+
+function saveMRIResults() {
+  if(!window.RADIOGEN) {
+    $("reportTransferStatus").textContent=
+      "radiogen-data.js yüklenemedi. Dosyanın aynı klasörde olduğunu kontrol edin.";
+    return false;
+  }
+
+  const sequenceData={};
+
+  for(const key of ["T1","T1ce","T2","FLAIR"]) {
+    const v=volumes[key];
+    if(!v) continue;
+
+    sequenceData[key]={
+      fileName:uploadedFileNames[key],
+      dimensions:[v.nx,v.ny,v.nz],
+      voxelSize:[v.dx,v.dy,v.dz]
+    };
+  }
+
+  let maskData=null;
+
+  if(volumes.Mask) {
+    const m=volumes.Mask;
+    let count=0;
+
+    for(let i=0;i<m.data.length;i++) {
+      if(m.data[i]!==0) count++;
+    }
+
+    maskData={
+      fileName:uploadedFileNames.Mask,
+      dimensions:[m.nx,m.ny,m.nz],
+      voxelSize:[m.dx,m.dy,m.dz],
+      nonZeroVoxelCount:count,
+      estimatedVolumeCm3:count*m.dx*m.dy*m.dz/1000
+    };
+  }
+
+  const result={
+    module:"MRI Analysis",
+    sequences:sequenceData,
+    segmentation:maskData,
+    selectedSequence:$("modality").value,
+    threeDModel:{
+      created:is3DModelCreated,
+      brainSurface:is3DModelCreated,
+      tumorSurface:is3DModelCreated && !!volumes.Mask
+    },
+    scientificLimitations:[
+      "Araştırma prototipidir.",
+      "Beyin yüzeyi yaklaşık eşikleme ile oluşturulur.",
+      "NIfTI affine dönüşümleri tam uygulanmamaktadır.",
+      "Farklı dosyaların anatomik hizalanması garanti edilmez."
+    ],
+    exportedAt:new Date().toISOString()
+  };
+
+  const success=RADIOGEN.set("mri",result);
+
+  $("reportTransferStatus").textContent=success
+    ? "MRI sonuçları ortak rapor merkezine aktarıldı."
+    : "Veriler kaydedilemedi.";
+
+  return success;
+}
+
+/* DOSYA YÜKLEME */
+
+const fileMap=[
+  ["fileT1","T1","infoT1"],
+  ["fileT1ce","T1ce","infoT1ce"],
+  ["fileT2","T2","infoT2"],
+  ["fileFLAIR","FLAIR","infoFLAIR"],
+  ["fileMask","Mask","infoMask"]
+];
+
+for(const [inputId,key,statusId] of fileMap) {
+  $(inputId).addEventListener("change",async e=>{
+    const file=e.target.files[0];
+    if(!file) return;
+
+    $(statusId).textContent="Dosya okunuyor...";
+    status(key+" dosyası yükleniyor...");
+
+    try {
+      const volume=await readNifti(file);
+      volumes[key]=volume;
+      uploadedFileNames[key]=file.name;
+
+      $(statusId).textContent=
+        "✓ "+file.name+" | "+volume.nx+" × "+volume.ny+" × "+volume.nz;
+
+      if(key!=="Mask" && $("modality").value===key) {
+        activeVolume=volume;
+        setupSliders();
+        drawAll();
+      } else if(key!=="Mask" && !activeVolume) {
+        $("modality").value=key;
+        activeVolume=volume;
+        setupSliders();
+        drawAll();
+      }
+
+  if (key === "Mask") {
+    updateMeasurements();
+
+    try {
+        await saveSegmentationMask(volume);
+
+        $("modelStatus").textContent =
+            "Segmentasyon maskesi başarıyla kaydedildi.";
+
+        status(
+            "Segmentasyon maskesi yüklendi ve kaydedildi.",
+            "success"
+        );
+
+    } catch (error) {
+        console.error("Maske kayıt hatası:", error);
+
+        $("modelStatus").textContent =
+            "Maske kaydedilemedi: " + error.message;
+
+        status(
+            "Maske yüklendi fakat veri tabanına kaydedilemedi.",
+            "error"
+        );
+    }
+}
+
+saveMRIResults();
+
+if (key !== "Mask") {
+    status(key + " başarıyla yüklendi.", "success");
+}
+
+    } catch(error) {
+      console.error(error);
+      $(statusId).textContent="Hata: "+error.message;
+      status("Dosya yüklenemedi: "+error.message,"error");
+    }
+  });
+}
+
+/* ÇOK DÜZLEMLİ GÖRÜNTÜLEME */
+
+function setupSliders() {
+  if(!activeVolume) return;
+  const v=activeVolume;
+
+  $("axialSlider").max=v.nz-1;
+  $("coronalSlider").max=v.ny-1;
+  $("sagittalSlider").max=v.nx-1;
+
+  $("axialSlider").value=Math.floor(v.nz/2);
+  $("coronalSlider").value=Math.floor(v.ny/2);
+  $("sagittalSlider").value=Math.floor(v.nx/2);
+
+  $("axialSlider").disabled=false;
+  $("coronalSlider").disabled=false;
+  $("sagittalSlider").disabled=false;
+}
+
+$("modality").addEventListener("change",()=>{
+  const v=volumes[$("modality").value];
+  if(!v) {
+    status("Önce seçtiğiniz MRI sekansını yükleyin.","error");
+    return;
+  }
+  activeVolume=v;
+  setupSliders();
+  drawAll();
+});
+
+for(const id of ["axialSlider","coronalSlider","sagittalSlider"]) {
+  $(id).addEventListener("input",drawAll);
+}
+
+function getDisplayRange(data) {
+  const values=[];
+  const step=Math.max(1,Math.floor(data.length/60000));
+
+  for(let i=0;i<data.length;i+=step) {
+    if(Number.isFinite(data[i])) values.push(data[i]);
+  }
+
+  values.sort((a,b)=>a-b);
+  if(!values.length) return {min:0,max:1};
+
+  return {
+    min:values[Math.floor(values.length*.02)],
+    max:values[Math.floor(values.length*.98)]
+  };
+}
+
+function drawPlane(canvas,v,plane,index) {
+  let width,height;
+
+  if(plane==="axial") { width=v.nx; height=v.ny; }
+  else if(plane==="coronal") { width=v.nx; height=v.nz; }
+  else { width=v.ny; height=v.nz; }
+
+  canvas.width=width;
+  canvas.height=height;
+
+  const ctx=canvas.getContext("2d");
+  const image=ctx.createImageData(width,height);
+  const range=getDisplayRange(v.data);
+  const difference=range.max-range.min||1;
+
+  const mask=volumes.Mask;
+  const overlay=mask &&
+    mask.nx===v.nx && mask.ny===v.ny && mask.nz===v.nz;
+
+  for(let py=0;py<height;py++) {
+    for(let px=0;px<width;px++) {
+      let x,y,z;
+
+      if(plane==="axial") {
+        x=px; y=v.ny-1-py; z=index;
+      } else if(plane==="coronal") {
+        x=px; y=index; z=v.nz-1-py;
+      } else {
+        x=index; y=v.ny-1-px; z=v.nz-1-py;
+      }
+
+      const idx=indexOf(x,y,z,v);
+      const value=v.data[idx];
+      let gray=Math.round(255*(value-range.min)/difference);
+      gray=Math.max(0,Math.min(255,gray));
+
+      let r=gray,g=gray,b=gray;
+
+      if(overlay && mask.data[idx]!==0) {
+        r=255; g=Math.round(gray*.25); b=Math.round(gray*.25);
+      }
+
+      const p=(py*width+px)*4;
+      image.data[p]=r;
+      image.data[p+1]=g;
+      image.data[p+2]=b;
+      image.data[p+3]=255;
+    }
+  }
+
+  ctx.putImageData(image,0,0);
+}
+
+function drawAll() {
+  if(!activeVolume) return;
+  const v=activeVolume;
+
+  const z=Number($("axialSlider").value);
+  const y=Number($("coronalSlider").value);
+  const x=Number($("sagittalSlider").value);
+
+  $("axialLabel").textContent=(z+1)+" / "+v.nz;
+  $("coronalLabel").textContent=(y+1)+" / "+v.ny;
+  $("sagittalLabel").textContent=(x+1)+" / "+v.nx;
+
+  drawPlane($("axialCanvas"),v,"axial",z);
+  drawPlane($("coronalCanvas"),v,"coronal",y);
+  drawPlane($("sagittalCanvas"),v,"sagittal",x);
+}
+
+/* THREE.JS */
+
+function initialize3D() {
+  const container=$("viewer3d");
+
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x080d14);
+
+  camera=new THREE.PerspectiveCamera(
+    38,container.clientWidth/container.clientHeight,.1,2000
+  );
+  camera.position.set(0,0,170);
+
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(container.clientWidth,container.clientHeight);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+
+  container.innerHTML="";
+  container.appendChild(renderer.domElement);
+
+  controls=new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;
+
+  scene.add(new THREE.HemisphereLight(0xffe8dd,0x263448,2));
+
+  const light=new THREE.DirectionalLight(0xffd4bd,3);
+  light.position.set(70,90,100);
+  scene.add(light);
+
+  const fill=new THREE.PointLight(0xe58b83,2.2,500);
+  fill.position.set(-90,20,60);
+  scene.add(fill);
+
+  const rim=new THREE.PointLight(0xffb99e,3,500);
+  rim.position.set(10,80,-100);
+  scene.add(rim);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene,camera);
+  }
+  animate();
+
+  window.addEventListener("resize",()=>{
+    const w=container.clientWidth;
+    const h=container.clientHeight;
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w,h);
+  });
+}
+
+function disposeMesh(mesh) {
+  if(!mesh) return;
+  scene.remove(mesh);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+}
+
+/* YÜZEY OLUŞTURMA */
+
+const faces=[
+  {d:[-1,0,0],c:[[0,0,0],[0,1,0],[0,1,1],[0,0,1]]},
+  {d:[1,0,0],c:[[1,0,0],[1,0,1],[1,1,1],[1,1,0]]},
+  {d:[0,-1,0],c:[[0,0,0],[0,0,1],[1,0,1],[1,0,0]]},
+  {d:[0,1,0],c:[[0,1,0],[1,1,0],[1,1,1],[0,1,1]]},
+  {d:[0,0,-1],c:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]]},
+  {d:[0,0,1],c:[[0,0,1],[0,1,1],[1,1,1],[1,0,1]]}
+];
+
+function makeSurface(v,inside,color,step,center,spacing) {
+  const vertices=[];
+  const indices=[];
+  let sampled=0;
+
+  for(let z=0;z<v.nz;z+=step) {
+    for(let y=0;y<v.ny;y+=step) {
+      for(let x=0;x<v.nx;x+=step) {
+        if(!inside(x,y,z)) continue;
+        sampled++;
+
+        for(const face of faces) {
+          const [ax,ay,az]=face.d;
+          if(inside(x+ax*step,y+ay*step,z+az*step)) continue;
+
+          const base=vertices.length/3;
+
+          for(const c of face.c) {
+            vertices.push(
+              (x+c[0]*step-center[0])*spacing[0],
+              (y+c[1]*step-center[1])*spacing[1],
+              (z+c[2]*step-center[2])*spacing[2]
+            );
+          }
+
+          indices.push(base,base+1,base+2,base,base+2,base+3);
+        }
+      }
+    }
+  }
+
+  if(sampled===0) throw new Error("Yüzey oluşturmak için voxel bulunamadı.");
+
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  const material=new THREE.MeshPhysicalMaterial({
+    color,roughness:.55,side:THREE.DoubleSide,clearcoat:.3
+  });
+
+  const mesh=new THREE.Mesh(geometry,material);
+  scene.add(mesh);
+  return {mesh,sampled};
+}
+
+function createBrain() {
+  if(brainMesh) disposeMesh(brainMesh);
+
+  const v=volumes.T1;
+  if(!v) throw new Error("T1 MR yüklenmelidir.");
+
+  const {nx,ny,nz,data}=v;
+  const step=Math.max(1,Math.ceil(Math.max(nx,ny,nz)/65));
+  const center=[(nx-1)/2,(ny-1)/2,(nz-1)/2];
+  const radii=[nx*.43,ny*.44,nz*.46];
+
+  const samples=[];
+
+  for(let z=Math.floor(nz*.15);z<nz*.85;z+=step) {
+    for(let y=Math.floor(ny*.15);y<ny*.85;y+=step) {
+      for(let x=Math.floor(nx*.15);x<nx*.85;x+=step) {
+        const ex=(x-center[0])/radii[0];
+        const ey=(y-center[1])/radii[1];
+        const ez=(z-center[2])/radii[2];
+
+        if(ex*ex+ey*ey+ez*ez>1) continue;
+
+        const value=data[indexOf(x,y,z,v)];
+        if(Number.isFinite(value)&&value>0) samples.push(value);
+      }
+    }
+  }
+
+  if(samples.length<100) throw new Error("T1 verisinden yüzey çıkarılamadı.");
+
+  samples.sort((a,b)=>a-b);
+  const threshold=samples[Math.floor(samples.length*.20)];
+
+  const inside=(x,y,z)=>{
+    if(x<0||y<0||z<0||x>=nx||y>=ny||z>=nz) return false;
+
+    const ex=(x-center[0])/radii[0];
+    const ey=(y-center[1])/radii[1];
+    const ez=(z-center[2])/radii[2];
+
+    return ex*ex+ey*ey+ez*ez<=1 &&
+      data[indexOf(x,y,z,v)]>threshold;
+  };
+
+  const scale=100/Math.max(nx*v.dx,ny*v.dy,nz*v.dz);
+
+  const result=makeSurface(
+    v,inside,0xc99588,step,center,
+    [v.dx*scale,v.dy*scale,v.dz*scale]
+  );
+
+  brainMesh=result.mesh;
+}
+
+function createTumor() {
+  if(tumorMesh) disposeMesh(tumorMesh);
+
+  const m=volumes.Mask;
+  if(!m) throw new Error("Segmentasyon maskesi yüklenmelidir.");
+
+  const {nx,ny,nz}=m;
+  const step=Math.max(1,Math.ceil(Math.max(nx,ny,nz)/90));
+  const center=[(nx-1)/2,(ny-1)/2,(nz-1)/2];
+
+  const inside=(x,y,z)=>{
+    if(x<0||y<0||z<0||x>=nx||y>=ny||z>=nz) return false;
+    return m.data[indexOf(x,y,z,m)]!==0;
+  };
+
+  const scale=100/Math.max(nx*m.dx,ny*m.dy,nz*m.dz);
+
+  const result=makeSurface(
+    m,inside,0xff405b,step,center,
+    [m.dx*scale,m.dy*scale,m.dz*scale]
+  );
+
+  tumorMesh=result.mesh;
+  return result.sampled;
+}
+
+/* MODEL KONTROLLERİ */
+
+function resetCamera() {
+  if(!camera||!controls) return;
+  camera.position.set(0,0,170);
+  controls.target.set(0,0,0);
+  controls.update();
+}
+
+function create3D() {
+  if(!volumes.T1||!volumes.Mask) {
+    $("modelStatus").textContent=
+      "3B model için T1 MR ve segmentasyon maskesi gereklidir.";
+    return;
+  }
+
+  $("create3D").disabled=true;
+  $("modelStatus").textContent="3B model oluşturuluyor...";
+
+  setTimeout(()=>{
+    try {
+      createBrain();
+      const count=createTumor();
+
+      brainMesh.visible=true;
+      tumorMesh.visible=true;
+
+      is3DModelCreated=true;
+      resetCamera();
+      saveMRIResults();
+
+      $("modelStatus").textContent=
+        "Beyin ve tümör yüzeyleri oluşturuldu. Örneklenen maske voxel sayısı: "+
+        count.toLocaleString("tr-TR");
+
+      status("3B model hazır.","success");
+    } catch(error) {
+      console.error(error);
+      $("modelStatus").textContent="Model oluşturma hatası: "+error.message;
+      status(error.message,"error");
+    } finally {
+      $("create3D").disabled=false;
+    }
+  },30);
+}
+
+$("create3D").addEventListener("click",create3D);
+
+$("both").addEventListener("click",()=>{
+  if(brainMesh) brainMesh.visible=true;
+  if(tumorMesh) tumorMesh.visible=true;
+});
+
+$("brainOnly").addEventListener("click",()=>{
+  if(brainMesh) brainMesh.visible=true;
+  if(tumorMesh) tumorMesh.visible=false;
+});
+
+$("tumorOnly").addEventListener("click",()=>{
+  if(brainMesh) brainMesh.visible=false;
+  if(tumorMesh) tumorMesh.visible=true;
+});
+
+$("resetCamera").addEventListener("click",resetCamera);
+
+$("wireframe").addEventListener("click",()=>{
+  wireframe=!wireframe;
+  for(const mesh of [brainMesh,tumorMesh]) {
+    if(mesh) mesh.material.wireframe=wireframe;
+  }
+  $("wireframe").textContent=wireframe?"Normal Görünüm":"Tel Kafes";
+});
+
+/* ÖLÇÜMLER */
+
+function updateMeasurements() {
+  const m=volumes.Mask;
+  if(!m) return;
+
+  let count=0;
+  for(let i=0;i<m.data.length;i++) {
+    if(m.data[i]!==0) count++;
+  }
+
+  const voxelVolume=m.dx*m.dy*m.dz;
+
+  $("voxelSize").textContent=
+    m.dx.toFixed(2)+" × "+m.dy.toFixed(2)+" × "+m.dz.toFixed(2);
+
+  $("voxelCount").textContent=count.toLocaleString("tr-TR");
+
+  $("tumorVolume").textContent=
+    (count*voxelVolume/1000).toFixed(2)+" cm³";
+
+  $("measurementNote").textContent=
+    "Hacim hesabı voxel boyutlarının milimetre olduğu varsayımıyla yapılır. "+
+    "Uzamsal birimler doğrulanmadan kesin ölçüm olarak değerlendirilmemelidir.";
+
+  saveMRIResults();
+}
+
+/* RAPORA AKTAR */
+
+$("sendMRIReport").addEventListener("click",()=>{
+  const success=saveMRIResults();
+
+  if(success) {
+    status("MRI sonuçları bütünleşik rapor merkezine aktarıldı.","success");
+  } else {
+    status("MRI sonuçları aktarılamadı.","error");
+  }
+});
+
+/* BAŞLATMA */
+
+try {
+  initialize3D();
+  status("RADIOGEN-SURG hazır. MR dosyalarını yükleyebilirsiniz.","success");
+} catch(error) {
+  console.error(error);
+  status("Başlatma hatası: "+error.message,"error");
+}
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

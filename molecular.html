@@ -1,0 +1,191 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RADIOGEN-SURG | Moleküler Analiz</title>
+    <link rel="stylesheet" href="molecular.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="./radiogen-data.js"></script>
+    <script src="molecular.js" defer></script>
+</head>
+<body>
+
+<header class="header">
+    <div>
+        <h1>RADIOGEN-SURG</h1>
+        <p>Moleküler Veri Analiz Modülü</p>
+    </div>
+    <a href="index.html" class="back-link">← Ana Sayfaya Dön</a>
+</header>
+
+<main class="container">
+
+    <section class="intro">
+        <h2>Moleküler Veri Yönetimi</h2>
+        <p>
+            Bu modül; miRNA, ctDNA, MGMT metilasyonu ve genetik
+            belirteçlere ilişkin araştırma verilerini düzenlemek
+            ve bir araya getirmek amacıyla hazırlanmıştır.
+        </p>
+        <div class="notice">
+            Bu araç bir araştırma prototipidir. Klinik tanı veya tedavi
+            önerisi üretmez. Yalnızca sentetik veya uygun şekilde
+            kimliksizleştirilmiş araştırma verileri kullanın.
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>1. Dosyadan Veri Aktarımı</h2>
+        <p>CSV, TXT, XLS veya XLSX dosyası seçebilirsiniz.</p>
+
+        <input type="file" id="fileInput" accept=".csv,.txt,.xls,.xlsx">
+
+        <button id="importButton" type="button">
+            Dosyayı Aktar
+        </button>
+
+        <p id="fileMessage" class="message"></p>
+
+        <div class="format-info">
+            <strong>Önerilen dosya sütunları:</strong>
+            <code>marker, value, unit, category</code>
+            <p>Örnek: miR-21, 2.4, fold change, miRNA</p>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>2. Manuel Veri Girişi</h2>
+
+        <form id="molecularForm">
+            <div class="form-grid">
+                <div>
+                    <label for="category">Veri kategorisi</label>
+                    <select id="category" required>
+                        <option value="">Seçiniz</option>
+                        <option value="miRNA">miRNA</option>
+                        <option value="ctDNA">ctDNA</option>
+                        <option value="Mutasyon">Genetik mutasyon</option>
+                        <option value="MGMT">MGMT metilasyonu</option>
+                        <option value="Diğer">Diğer</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="marker">Belirteç adı</label>
+                    <input type="text" id="marker"
+                        placeholder="Örn. miR-21, EGFR" required>
+                </div>
+
+                <div>
+                    <label for="value">Ölçüm değeri</label>
+                    <input type="text" id="value"
+                        placeholder="Örn. 2.4" required>
+                </div>
+
+                <div>
+                    <label for="unit">Birim</label>
+                    <input type="text" id="unit"
+                        placeholder="Örn. fold change">
+                </div>
+
+                <div class="full-width">
+                    <label for="description">Açıklama</label>
+                    <textarea id="description"
+                        placeholder="Araştırma notu (isteğe bağlı)"
+                        rows="3"></textarea>
+                </div>
+            </div>
+
+            <button type="submit">Veriyi Tabloya Ekle</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="table-heading">
+            <div>
+                <h2>3. Birleştirilmiş Moleküler Veri Tablosu</h2>
+                <p>Dosyadan aktarılan ve manuel girilen veriler burada gösterilir.</p>
+            </div>
+            <span id="recordCount" class="count">0 kayıt</span>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Kategori</th>
+                        <th>Belirteç</th>
+                        <th>Değer</th>
+                        <th>Birim</th>
+                        <th>Kaynak</th>
+                        <th>Açıklama</th>
+                        <th>İşlem</th>
+                    </tr>
+                </thead>
+                <tbody id="dataTable">
+                    <tr id="emptyRow">
+                        <td colspan="7">Henüz veri eklenmedi.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="actions">
+            <button id="exportButton" type="button">
+                CSV Olarak Dışa Aktar
+            </button>
+
+            <button id="clearButton" class="danger" type="button">
+                Tüm Verileri Temizle
+            </button>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>4. Veri Özeti</h2>
+        <div class="summary-grid">
+            <div class="summary-card">
+                <span id="mirnaCount">0</span>
+                <p>miRNA kaydı</p>
+            </div>
+            <div class="summary-card">
+                <span id="ctdnaCount">0</span>
+                <p>ctDNA kaydı</p>
+            </div>
+            <div class="summary-card">
+                <span id="mutationCount">0</span>
+                <p>Mutasyon kaydı</p>
+            </div>
+            <div class="summary-card">
+                <span id="mgmtCount">0</span>
+                <p>MGMT kaydı</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>5. Bütünleşik Rapor Aktarımı</h2>
+        <p>
+            Moleküler veri tablosundaki kayıtları RADIOGEN-SURG
+            ortak veri merkezine aktarın.
+        </p>
+
+        <button id="sendMolecularReport" type="button">
+            MOLEKÜLER VERİLERİ RAPORA AKTAR
+        </button>
+
+        <p id="molecularTransferStatus" class="message">
+            Henüz aktarım yapılmadı.
+        </p>
+    </section>
+
+</main>
+
+<footer>
+    RADIOGEN-SURG | Eğitim ve araştırma amaçlı prototip
+</footer>
+
+</body>
+</html>
